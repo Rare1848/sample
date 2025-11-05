@@ -116,6 +116,51 @@
             background-color: rgba(255, 255, 255, 1); /* bg-white */
         }
         /* --- END Carousel Styles --- */
+        
+        /* --- NEW: Sale Timer Styles --- */
+        .detail-sale-timer {
+            background-color: #fffbeb; /* amber-50 */
+            border: 1px solid #fde68a; /* amber-200 */
+            border-radius: 0.5rem; /* rounded-lg */
+            padding: 0.75rem 1rem; /* p-3 sm:p-4 */
+            text-align: center;
+        }
+        .detail-sale-timer-title {
+            font-size: 0.875rem; /* text-sm */
+            font-weight: 600; /* font-semibold */
+            color: #d97706; /* amber-600 */
+            margin-bottom: 0.5rem; /* mb-2 */
+        }
+        .detail-sale-timer-time {
+            display: flex;
+            justify-content: center;
+            gap: 0.75rem; /* space-x-3 */
+            flex-wrap: wrap; /* NEW: Allow wrapping on small screens */
+        }
+        .detail-sale-timer-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #ffffff;
+            border-radius: 0.375rem; /* rounded-md */
+            padding: 0.5rem; /* MODIFIED: Reduced padding */
+            min-width: 48px; /* MODIFIED: Reduced min-width */
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); /* shadow-sm */
+            border: 1px solid #f3f4f6; /* border-gray-100 */
+        }
+        .detail-sale-timer-num {
+            font-size: 1.25rem; /* MODIFIED: Reduced font size */
+            font-weight: 700; /* font-bold */
+            color: #d97706; /* amber-600 */
+            line-height: 1.2;
+        }
+        .detail-sale-timer-label {
+            font-size: 0.75rem; /* text-xs */
+            font-weight: 500; /* font-medium */
+            color: #6b7280; /* gray-500 */
+        }
+        /* --- END Sale Timer Styles --- */
+
     </style>
 </head>
 <body class="bg-white">
@@ -660,7 +705,7 @@
                     </ul>
                 </div>
 
-                <div class_ ="policy-section">
+                <div class="policy-section">
                     <h2 class="text-xl font-semibold text-gray-800 mb-2">5. Condition of Returned Products</h2>
                     <p class="mb-2">To qualify for a refund or replacement:</p>
                     <ul class="list-disc list-inside space-y-1 pl-2">
@@ -670,7 +715,7 @@
                     </ul>
                 </div>
 
-                <div class_ ="policy-section">
+                <div class="policy-section">
                     <h2 class="text-xl font-semibold text-gray-800 mb-2">6. Non-Returnable Items</h2>
                     <p class="mb-2">For safety and warranty reasons, the following products cannot be returned once opened:</p>
                     <ul class="list-disc list-inside space-y-1 pl-2">
@@ -680,7 +725,7 @@
                     </ul>
                 </div>
 
-                <div class_ ="policy-section">
+                <div class="policy-section">
                     <h2 class="text-xl font-semibold text-gray-800 mb-2">7. Contact Us</h2>
                     <p>If you have any questions about our Return & Refund Policy, feel free to contact us:</p>
                     <ul class="list-none space-y-1 mt-2">
@@ -810,7 +855,7 @@
                     </ul>
                 </div>
 
-                <div class_ ="policy-section">
+                <div class="policy-section">
                     <h2 class="text-xl font-semibold text-gray-800 mb-2">10. Changes to These Terms</h2>
                     <p class="mb-2">RareShop reserves the right to update or modify these Terms of Service at any time.</p>
                     <p>Any changes will be posted on this page with an updated “Last Updated” date.</p>
@@ -941,7 +986,7 @@
                     <div class="flex space-x-4">
                         <a href="#" aria-label="Instagram" class="text-gray-400 hover:text-white transition-colors">
                             <img src="https://res.cloudinary.com/dwzfswvfy/image/upload/v1762272851/8f94c616ec0a60bafb4de4e0260719da_zvmquk.jpg" alt="Instagram" class="h-6 w-6 rounded-full"
-                            onerror="this.onerror=null;this.src='httpsDelehttps://placehold.co/24x24/e2e8f0/9ca3af?text=IG';">
+                            onerror="this.onerror=null;this.src='https://placehold.co/24x24/e2e8f0/9ca3af?text=IG';">
                         </a>
                         <a href="#" aria-label="Facebook" class="text-gray-400 hover:text-white transition-colors">
                              <img src="https://res.cloudinary.com/dwzfswvfy/image/upload/v1762272880/images_naig4t.png" alt="Facebook" class="h-6 w-6 rounded-full"
@@ -1021,8 +1066,8 @@
 
         // --- Use Environment Variables for Config ---
         const firebaseConfigFromEnv = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-        const appIdFromEnv = typeof __app_id !== 'undefined' ? __app_id : null;
         const authTokenFromEnv = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        const appIdFromEnv = typeof __app_id !== 'undefined' ? __app_id : null;
 
         // --- Fallback Config ---
         const fallbackConfig = {
@@ -1051,6 +1096,7 @@
         const categoryItemsPerPage = 10; // Categories show 10 items per page
 
         let productListeners = []; // To hold and manage all onSnapshot listeners
+        let activeTimers = {}; // NEW: To manage countdown intervals
         
         // NEW: Carousel state
         let carouselInterval;
@@ -1075,10 +1121,109 @@
             productListeners.forEach(unsubscribe => unsubscribe());
             productListeners = [];
             
+            // NEW: Clear all active countdown intervals
+            Object.values(activeTimers).forEach(clearInterval);
+            activeTimers = {};
+            
             // NEW: Clear carousel timers
             if (carouselInterval) clearInterval(carouselInterval);
             if (carouselTimeout) clearTimeout(carouselTimeout);
         }
+
+        // --- NEW: Countdown Timer Functions ---
+
+        /**
+         * Formats the remaining time until an end date.
+         * @param {Date} endTime - The date and time when the sale ends.
+         * @returns {object} An object with { days, hours, minutes, seconds, total }
+         */
+        function formatTimeRemaining(endTime) {
+            const total = endTime.getTime() - new Date().getTime();
+            
+            if (total <= 0) {
+                return { days: 0, hours: 0, minutes: 0, seconds: 0, total: 0 };
+            }
+
+            const seconds = Math.floor((total / 1000) % 60);
+            const minutes = Math.floor((total / 1000 / 60) % 60);
+            const hours = Math.floor((total / (1000 * 60 * 60)) % 24);
+            const days = Math.floor(total / (1000 * 60 * 60 * 24));
+
+            return {
+                days: days,
+                hours: hours,
+                minutes: minutes,
+                seconds: seconds,
+                total: total
+            };
+        }
+
+        /**
+         * Starts a countdown timer for the product detail page.
+         * @param {object} product - The product data object.
+         * @param {Date} endTime - The Date object when the sale ends.
+         */
+        function startDetailCountdown(product, endTime) {
+            const timerContainer = document.getElementById('product-sale-timer-container');
+            const priceContainer = document.getElementById('price-display-wrapper');
+            if (!timerContainer || !priceContainer) return;
+
+            // Clear any existing timer for this product
+            if (activeTimers[product.id]) {
+                clearInterval(activeTimers[product.id]);
+            }
+
+            const timerInterval = setInterval(() => {
+                const time = formatTimeRemaining(endTime);
+
+                if (time.total <= 0) {
+                    clearInterval(timerInterval);
+                    delete activeTimers[product.id];
+                    
+                    // Sale has ended. Hide timer.
+                    timerContainer.innerHTML = '';
+                    
+                    // Revert price
+                    const originalPrice = (product.price || 0).toFixed(2);
+                    priceContainer.innerHTML = `
+                        <span class="text-4xl font-bold text-orange-600">${CURRENCY_SYMBOL}${originalPrice}</span>
+                    `;
+                } else {
+                    // Render the timer
+                    timerContainer.innerHTML = `
+                        <div class="detail-sale-timer">
+                            <h3 class="detail-sale-timer-title">
+                                <i class="ph ph-clock-countdown text-lg align-middle mr-1"></i>
+                                Flash Sale Ends In:
+                            </h3>
+                            <div class="detail-sale-timer-time">
+                                <div class="detail-sale-timer-block">
+                                    <span class="detail-sale-timer-num">${String(time.days).padStart(2, '0')}</span>
+                                    <span class="detail-sale-timer-label">Days</span>
+                                </div>
+                                <div class="detail-sale-timer-block">
+                                    <span class="detail-sale-timer-num">${String(time.hours).padStart(2, '0')}</span>
+                                    <span class="detail-sale-timer-label">Hours</span>
+                                </div>
+                                <div class="detail-sale-timer-block">
+                                    <span class="detail-sale-timer-num">${String(time.minutes).padStart(2, '0')}</span>
+                                    <span class="detail-sale-timer-label">Mins</span>
+                                </div>
+                                <div class="detail-sale-timer-block">
+                                    <span class="detail-sale-timer-num">${String(time.seconds).padStart(2, '0')}</span>
+                                    <span class="detail-sale-timer-label">Secs</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            }, 1000);
+
+            activeTimers[product.id] = timerInterval;
+        }
+
+        // --- END Countdown Timer Functions ---
+
 
         // --- NEW: Carousel Functions ---
 
@@ -1686,12 +1831,16 @@
                 // Added product-card-animation and transition-all duration-300
                 productEl.className = 'bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden group transition-all duration-300 hover:shadow-md cursor-pointer product-card-animation';
                 
-                // --- Price Logic ---
+                // --- Price Logic (MODIFIED for Sale Timer) ---
                 const originalPrice = (product.price || 0).toFixed(2);
-                const discountPrice = (product.discountPrice > 0 && product.discountPrice < product.price) ? product.discountPrice.toFixed(2) : null;
+                const discountPrice = (product.discountPrice > 0 ? product.discountPrice : null);
                 
+                // NEW: Check for active sale
+                const saleEndTime = product.saleEndTime ? (product.saleEndTime.toDate ? product.saleEndTime.toDate() : new Date(product.saleEndTime)) : null;
+                const isSaleActive = saleEndTime && saleEndTime.getTime() > new Date().getTime() && discountPrice;
+
                 let priceHtml;
-                if (discountPrice) {
+                if (isSaleActive) {
                     // Changed to flex-col (column direction) to stack prices vertically
                     priceHtml = `
                         <div class="flex flex-col items-start space-y-0.5 mt-1">
@@ -1821,7 +1970,7 @@
                 if (!value || value.trim() === '') return ''; // Don't render empty rows
                 return `<tr class="border-b border-gray-100">
                             <td class="py-2 px-4 bg-gray-50 text-sm font-medium text-gray-600 w-1/3">${label}</td>
-                            <td class="py-2 px-4 text-sm text-gray-800">${value}</td>
+                            <td class="py-2 px-4 text-sm text-gray-800 break-words">${value}</td>
                         </tr>`;
             }
             function createSpecHeader(title) {
@@ -1839,7 +1988,7 @@
             const disp = specs.display || {};
             const feat = specs.features || {};
 
-            let specsHtml = '<table class="w-full border border-gray-200 rounded-lg overflow-hidden">';
+            let specsHtml = '<table class="w-full border border-gray-200 rounded-lg overflow-hidden table-fixed">';
             
             specsHtml += createSpecHeader("General");
             specsHtml += createSpecRow("Brand", specs.brand);
@@ -1889,12 +2038,16 @@
             specsHtml += '</table>';
             // --- END Build Spec Table HTML ---
                 
-            // --- Price Logic for Detail Page ---
+            // --- Price Logic for Detail Page (MODIFIED for Sale Timer) ---
             const originalPrice = (product.price || 0).toFixed(2);
-            const discountPrice = (product.discountPrice > 0 && product.discountPrice < product.price) ? product.discountPrice.toFixed(2) : null;
+            const discountPrice = (product.discountPrice > 0 ? product.discountPrice : null);
+            
+            // NEW: Check for active sale
+            const saleEndTime = product.saleEndTime ? (product.saleEndTime.toDate ? product.saleEndTime.toDate() : new Date(product.saleEndTime)) : null;
+            const isSaleActive = saleEndTime && saleEndTime.getTime() > new Date().getTime() && discountPrice;
 
             let priceDisplayHtml;
-            if (discountPrice) {
+            if (isSaleActive) {
                 priceDisplayHtml = `
                     <div class="flex items-center">
                         <span class="text-4xl font-bold text-red-600">${CURRENCY_SYMBOL}${discountPrice}</span>
@@ -1909,26 +2062,23 @@
             // --- End Price Logic ---
 
             // --- NEW: Thumbnail HTML Logic ---
-            const primaryImage = product.image || 'https://placehold.co/800x800/e2e8f0/9ca3af?text=Product+Image';
+            // Collect all valid images
+            const images = [product.image, product.image2, product.image3, product.image4, product.image5].filter(Boolean);
             
-            let thumbnailsHtml = `
-                <img 
-                    src="${primaryImage}" 
-                    alt="Thumbnail 1" 
-                    class="thumbnail-img h-16 w-16 object-cover rounded-md cursor-pointer border-2 border-orange-500"
-                    data-src="${primaryImage}"
-                >
-            `;
+            const primaryImage = images.length > 0 ? images[0] : 'https://placehold.co/800x800/e2e8f0/9ca3af?text=Product+Image';
             
-            if (product.image2) {
-                thumbnailsHtml += `
-                    <img 
-                        src="${product.image2}" 
-                        alt="Thumbnail 2" 
-                        class="thumbnail-img h-16 w-16 object-cover rounded-md cursor-pointer border-2 border-transparent hover:border-orange-500"
-                        data-src="${product.image2}"
-                    >
-                `;
+            let thumbnailsHtml = '';
+            if (images.length > 1) {
+                images.forEach((imgSrc, index) => {
+                    thumbnailsHtml += `
+                        <img 
+                            src="${imgSrc}" 
+                            alt="Thumbnail ${index + 1}" 
+                            class="thumbnail-img h-16 w-16 object-cover rounded-md cursor-pointer border-2 ${index === 0 ? 'border-orange-500' : 'border-transparent hover:border-orange-500'}"
+                            data-src="${imgSrc}"
+                        >
+                    `;
+                });
             }
             // --- END Thumbnail HTML Logic ---
 
@@ -1956,8 +2106,14 @@
                     <div>
                         <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-4">${product.name}</h1>
                         
+                        <!-- NEW: Container for sale timer -->
+                        <div id="product-sale-timer-container" class="mb-4"></div>
+
                         <div class="flex items-center flex-wrap gap-x-4 gap-y-2 mb-6">
-                            ${priceDisplayHtml}
+                            <!-- NEW: Wrapper for price display -->
+                            <div id="price-display-wrapper">
+                                ${priceDisplayHtml}
+                            </div>
                             <span class="text-sm font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full">${product.category}</span>
                             <!-- MOVED AVAILABILITY HERE -->
                             <span class="font-bold ${details.availability === 'In Stock' ? 'text-green-600' : 'text-red-600'}">${details.availability || 'Out of Stock'}</span>
@@ -2005,6 +2161,12 @@
                     img.classList.remove('border-transparent');
                 });
             });
+            // --- END ---
+            
+            // --- NEW: Start Countdown Timer if Sale is Active ---
+            if (isSaleActive) {
+                startDetailCountdown(product, saleEndTime);
+            }
             // --- END ---
 
             // Re-attach back button listener
